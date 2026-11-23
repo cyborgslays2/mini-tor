@@ -1,0 +1,110 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Mini-Tor</title>
+<!-- Edit freely: colours are the variables below. The page talks to the Python server through /api/... -->
+<style>
+:root{--deep:#4c1d95;--main:#7c3aed;--mid:#a78bfa;--light:#ede9fe;--bg:#faf5ff;--ink:#2e1065;--mut:#6b5b95;--bad:#b91c1c;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:20px;max-width:940px;margin:auto}
+header{background:linear-gradient(135deg,var(--deep),var(--main));color:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
+header h1{margin:0}header p{margin:6px 0 10px;color:#ddd6fe}header a{color:#fff}
+section{background:#fff;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #4c1d9522}
+h2{margin:0 0 8px;font-size:18px}.num{display:inline-block;background:var(--main);color:#fff;border-radius:50%;width:26px;height:26px;text-align:center;margin-right:8px;font-size:14px;line-height:26px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:2px solid var(--light);font-size:16px}input[type=text]:focus{outline:none;border-color:var(--mid)}
+button{background:var(--main);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+button:hover{background:var(--deep)}button.big{margin-top:10px;font-size:17px;padding:12px 24px}button.g{background:var(--light);color:var(--deep)}button:disabled{opacity:.5}
+details{margin-top:12px;color:var(--mut)}summary{cursor:pointer}details label{display:block;margin:8px 0}
+/* ---- the animated stage ---- */
+#wrap{overflow-x:auto;padding-bottom:6px}#stage{position:relative;min-width:700px;background:linear-gradient(var(--bg),var(--light));border-radius:12px;padding:20px 10px 14px}
+#nodes{display:flex;justify-content:space-around;gap:6px}.node{flex:1;min-width:120px;text-align:center;font-size:13px}.node b{display:block;margin-top:2px}
+.pc{width:70px;height:62px;transition:filter .4s,transform .4s}.node.on .pc{filter:drop-shadow(0 0 10px var(--main));transform:scale(1.1)}
+.you{--scr:#a78bfa}.relay{--scr:#7c3aed}.bob{--scr:#5b21b6}.pnl{background:#fff;border:1px solid var(--light);border-radius:8px;padding:6px;margin-top:6px;min-height:64px;color:var(--mut)}
+.pnl details{font-size:11px;margin-top:4px}code{word-break:break-all}
+#onion{position:absolute;top:8px;left:0;opacity:0;transition:left .9s ease-in-out,top .9s,opacity .4s;z-index:5;pointer-events:none}
+.ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);border:3px solid #ffffff88;box-shadow:inset 0 0 8px #0003}
+.msg{position:absolute;left:50%;top:50%;width:26px;height:26px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);z-index:20;font-size:15px;text-align:center;line-height:26px}
+.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:translate(-50%,-50%) scale(0);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.peel{animation:peel .9s ease-in forwards}@keyframes peel{40%{transform:translate(-45%,-70%) rotate(25deg) scale(1.08)}to{transform:translate(0%,-190%) rotate(130deg) scale(1.2);opacity:0}}
+.shake{animation:shake .5s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#cap{margin:12px 0 4px;font-weight:600;color:var(--deep);min-height:26px}#progw{height:8px;background:var(--light);border-radius:4px;overflow:hidden}#prog{height:100%;width:0;background:linear-gradient(90deg,var(--mid),var(--deep));transition:width .6s}
+.bad{color:var(--bad);font-weight:600}.ok{color:var(--ok);font-weight:600}
+.atk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--light)}.atk:first-of-type{border-top:0}.atk div{flex:1}.atk b{display:block}.atk span{color:var(--mut);font-size:14px}
+.res{margin-top:6px;font-size:14px}.bar{height:12px;border-radius:6px;background:var(--bad);margin:2px 0}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:4px 8px;border-bottom:1px solid var(--light);text-align:left}
+.hl{outline:3px solid var(--main);outline-offset:4px;border-radius:14px}#tip{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;max-width:380px;display:none;z-index:99}#tip button{margin-top:8px;background:#fff;color:var(--ink)}
+</style>
+<svg width=0 height=0 style=position:absolute><symbol id=pc viewBox="0 0 64 56"><rect x=6 y=3 width=52 height=34 rx=4 fill="#ede9fe" stroke="#4c1d95" stroke-width=3 /><rect x=12 y=9 width=40 height=22 rx=2 style="fill:var(--scr)" /><rect x=28 y=37 width=8 height=8 fill="#4c1d95" /><rect x=17 y=45 width=30 height=6 rx=3 fill="#4c1d95" /></symbol></svg>
+
+<header><h1>🧅 Mini-Tor</h1><p>Send a secret message through relays. Each relay peels one layer, like an onion, and none of them knows both who sent it and who got it.</p>
+<button class=g onclick=tour()>Quick tour</button> <a href="/how-it-works">How does this work?</a></header>
+
+<section id=s1><h2><span class=num>1</span>Write a message</h2>
+<input id=msg type=text value="Hello Bob, this came through 3 relays" maxlength=200>
+<button class=big id=go onclick=send()>Encrypt and send</button>
+<details><summary>Advanced settings</summary>
+<label><input type=checkbox id=pad checked> Make all packets the same size (hides which hop you are watching)</label>
+<label><input type=checkbox id=rep checked> Block replayed packets</label>
+<label>Relays: <input type=number id=hops value=3 min=1 max=5 style=width:55px></label>
+<label>Random delay per relay: <input type=range id=delay min=0 max=200 value=0 oninput="dv.textContent=this.value"> <span id=dv>0</span> ms</label>
+<button class=g onclick=rv()>Remove the Middle relay</button> <button class=g onclick=rs()>Restore relays</button> <button class=g onclick=bn()>Speed vs privacy test</button>
+<div id=bench></div></details></section>
+
+<section id=s2><h2><span class=num>2</span>Watch the onion get peeled</h2>
+<div id=wrap><div id=stage><div id=onion></div><div id=nodes><div class=node><svg class="pc you"><use href=#pc /></svg><b>You</b><div class=pnl>Press "Encrypt and send"</div></div></div></div></div>
+<div id=cap>Waiting for a message...</div><div id=progw><div id=prog></div></div><div id=res></div></section>
+
+<section id=s3><h2><span class=num>3</span>Try to break it</h2>
+<div class=atk><div><b>Change the packet</b><span>An attacker flips one bit on the way.</span><div class=res id=r-tamper></div></div><button onclick="atk('tamper')">Try</button></div>
+<div class=atk><div><b>Resend a stolen packet</b><span>An attacker records a packet and sends it again.</span><div class=res id=r-replay></div></div><button onclick="atk('replay')">Try</button></div>
+<div class=atk><div><b>Hack one relay</b><span>What does the Middle relay learn?</span><div class=res id=r-compromised></div></div><button onclick="atk('compromised')">Try</button></div>
+<div class=atk><div><b>Watch packet sizes</b><span>Can an observer follow a packet by its size?</span><div class=res id=r-size></div></div><button onclick="atk('size')">Try</button></div>
+<div class=atk><div><b>Watch timing</b><span>Match who sent with who received by when things happen.</span><div class=res id=r-timing></div></div><button onclick="atk('timing')">Try</button></div>
+</section><div id=tip></div>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const J=(u,o)=>fetch(u,o).then(r=>r.json()),wait=ms=>new Promise(x=>setTimeout(x,ms));
+const COL=['#4c1d95','#7c3aed','#a78bfa','#c4b5fd','#ddd6fe'];   /* layer colours: outermost first */
+let busy=false;const cap=t=>$('#cap').textContent=t;
+function place(i){const on=$('#onion'),st=$('#stage').getBoundingClientRect(),n=$('#n'+i+' svg').getBoundingClientRect();
+ on.style.left=(n.left-st.left+n.width/2-on.offsetWidth/2)+'px'}
+function glow(i){document.querySelectorAll('.node').forEach(n=>n.classList.remove('on'));$('#n'+i).classList.add('on')}
+async function run(){
+ const b={msg:$('#msg').value,hops:+$('#hops').value,padded:$('#pad').checked,replay:$('#rep').checked,delay:+$('#delay').value};
+ const r=await J('/api/send',{method:'POST',body:JSON.stringify(b)}),path=r.path||[],L=path.length||b.hops,names=['You',...path,'Bob'];
+ $('#nodes').innerHTML=names.map((n,i)=>`<div class="node ${i==0?'you':i==names.length-1?'bob':'relay'}" id=n${i}><svg class=pc><use href=#pc /></svg><b>${esc(n)}</b><div class=pnl id=p${i}>Waiting...</div></div>`).join('');
+ const on=$('#onion'),size=30+L*14;on.style.width=on.style.height=size+'px';on.innerHTML='<div class=msg>✉</div>';
+ $('#stage').style.paddingTop=(size+24)+'px';on.style.transition='none';place(0);on.style.opacity=1;void on.offsetWidth;on.style.transition='';
+ glow(0);$('#prog').style.width='0';$('#res').innerHTML='';
+ cap('Encrypting: wrapping your message in '+L+' locks...');await wait(700);
+ for(let k=0;k<L;k++){const j=L-1-k,d=document.createElement('div');d.className='ring pop';d.dataset.j=j;
+  d.style.cssText=`width:${30+(L-j)*14}px;height:${30+(L-j)*14}px;background:${COL[j%5]};z-index:${j+1}`;on.appendChild(d);
+  $('#prog').style.width=((k+1)/L*100)+'%';cap(`Lock ${k+1} of ${L}: only ${path[j]} can open this layer`);await wait(750)}
+ $('#p0').innerHTML=`Wrapped the message in ${L} locks, one per relay.`;cap('Encrypted! Sending to '+path[0]+'...');await wait(700);
+ for(let i=0;i<r.trace.length;i++){const e=r.trace[i],from=e.from==='Client'?'You':e.from;place(i+1);glow(i+1);await wait(1000);
+  const tech=`<details><summary>Technical details</summary>${e.in_size} B in, ${e.out_size??'-'} B out<br><code>${e.in_hex}...</code></details>`;
+  if(e.dropped){on.classList.add('shake');$('#p'+(i+1)).innerHTML=`<span class=bad>Rejected: ${esc(e.dropped)}</span>`+tech;cap('Blocked at '+e.node+': '+e.dropped);break}
+  const rg=on.querySelector(`[data-j="${i}"]`);rg.classList.add('peel');cap(`${e.node} peels its layer and only learns: ${from} → ${e.to}`);
+  $('#p'+(i+1)).innerHTML=`Got it from <b>${esc(from)}</b><br>Peeled 1 layer<br>Sends to <b>${esc(e.to)}</b>`+tech;await wait(1100);rg.remove()}
+ if(!r.error){const bi=names.length-1;place(bi);glow(bi);cap('The last layer is gone. Bob reads the message.');await wait(1000);
+  $('#p'+bi).innerHTML=`Received the message. He cannot tell it came from you.`;on.style.opacity=0;
+  $('#res').innerHTML=`<p class=ok>Bob's reply came back, each relay locked it again and you unlocked all layers: "${esc(r.reply)}"</p>`}
+ else $('#res').innerHTML=`<p class=bad>Blocked: ${esc(r.error)}</p>`;
+ }
+async function send(){if(busy)return;busy=true;$('#go').disabled=true;
+ try{await run()}catch(e){cap('Cannot reach the Python server. Run: python mini_tor.py then open http://localhost:5000');$('#res').innerHTML='<p class=bad>'+esc(e.message)+'</p>'}
+ finally{busy=false;$('#go').disabled=false}}
+window.addEventListener('unhandledrejection',()=>alert('Cannot reach the Python server. Run: python mini_tor.py then open http://localhost:5000'));
+if(location.protocol==='file:')document.querySelector('header').insertAdjacentHTML('afterend','<section class=bad>This file was opened directly. It needs the Python server: run <code>python mini_tor.py</code> and open <b>http://localhost:5000</b> instead.</section>');
+async function atk(n){const r=await J('/api/attack/'+n),o=$('#r-'+n);let h='';
+ if(n==='tamper')h=`Changed 1 bit: <span class=ok>${esc(r.flipped_one_bit)}</span>. Unchanged packet: ${esc(r.untouched_packet)}.`;
+ if(n==='replay'){const x=r.first_and_second_send_of_same_captured_packet;h=`Protection off: ${x.protection_off.join(', ')} <span class=bad>(copy accepted)</span><br>Protection on: ${x.protection_on.join(', ')} <span class=ok>(copy blocked)</span>`}
+ if(n==='compromised')h=`The Middle relay saw: from <b>${esc(r.what_the_middle_node_saw.from)}</b>, to <b>${esc(r.what_the_middle_node_saw.to)}</b>.<br>Knows the sender? <span class=ok>${r.knows_sender?'Yes':'No'}</span> Knows the receiver? <span class=ok>${r.knows_receiver?'Yes':'No'}</span>`;
+ if(n==='size'){const a=r.bytes_seen_per_hop;h=`Without padding: ${a.no_padding.join(' → ')} bytes <span class=bad>(shrinking, easy to follow)</span><br>With same-size packets: ${a.with_padding.join(' → ')} bytes <span class=ok>(identical)</span>`}
+ if(n==='timing')h='Attacker guesses who sent what from timing alone:'+r.results.map(x=>`<div>${x.max_delay_per_hop_ms===0?'No delay':'Delay up to '+x.max_delay_per_hop_ms+' ms'}: attacker right ${x.attacker_accuracy_pct}%<div class=bar style="width:${x.attacker_accuracy_pct}%"></div></div>`).join('')+'<span>Random delay is the defence. (Simulation)</span>';
+ o.innerHTML=h}
+async function bn(){$('#bench').textContent='Running...';const r=await J('/api/bench');
+ $('#bench').innerHTML='<table><tr><th>Relays<th>Same-size packets<th>Delay<th>Time (ms)<th>Bytes sent</tr>'+r.map(x=>`<tr><td>${x.hops}<td>${x.padding?'yes':'no'}<td>${x.max_delay_ms}<td>${x.median_ms}<td>${x.wire_bytes}`).join('')+'</table>'}
+async function rv(){await J('/api/revoke/Middle',{method:'POST'});alert('Middle relay removed. Messages now use a spare relay.')}
+async function rs(){await J('/api/restore',{method:'POST'});alert('All relays restored.')}
+const ST=[['#s1','Type any message and press the button.'],['#s2','Watch the onion get locked, then each relay peels one layer.'],['#s3','Try attacks. Each shows what the attacker gets and how the system defends.']];
+let ti=0;function tour(){ti=0;step()}function step(){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));const t=$('#tip');
+ if(ti>=ST.length){t.style.display='none';return}const[s,x]=ST[ti++];$(s).classList.add('hl');$(s).scrollIntoView({block:'center'});t.style.display='block';t.innerHTML=x+'<br><button onclick=step()>'+(ti>=ST.length?'Done':'Next')+'</button>'}
+</script></html>

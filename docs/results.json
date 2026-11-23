@@ -1,0 +1,97 @@
+{
+ "bench": [
+  {
+   "hops": 1,
+   "padding": false,
+   "max_delay_ms": 0,
+   "median_ms": 0.04,
+   "wire_bytes": 103
+  },
+  {
+   "hops": 1,
+   "padding": true,
+   "max_delay_ms": 0,
+   "median_ms": 0.04,
+   "wire_bytes": 340
+  },
+  {
+   "hops": 2,
+   "padding": false,
+   "max_delay_ms": 0,
+   "median_ms": 0.08,
+   "wire_bytes": 290
+  },
+  {
+   "hops": 2,
+   "padding": true,
+   "max_delay_ms": 0,
+   "median_ms": 0.08,
+   "wire_bytes": 848
+  },
+  {
+   "hops": 3,
+   "padding": false,
+   "max_delay_ms": 0,
+   "median_ms": 0.12,
+   "wire_bytes": 561
+  },
+  {
+   "hops": 3,
+   "padding": true,
+   "max_delay_ms": 0,
+   "median_ms": 0.12,
+   "wire_bytes": 1524
+  },
+  {
+   "hops": 5,
+   "padding": false,
+   "max_delay_ms": 0,
+   "median_ms": 0.23,
+   "wire_bytes": 1355
+  },
+  {
+   "hops": 5,
+   "padding": true,
+   "max_delay_ms": 0,
+   "median_ms": 0.2,
+   "wire_bytes": 3380
+  },
+  {
+   "hops": 3,
+   "padding": true,
+   "max_delay_ms": 20,
+   "median_ms": 24.74,
+   "wire_bytes": 1524
+  }
+ ],
+ "timing": [
+  {
+   "max_delay_per_hop_ms": 0,
+   "attacker_accuracy_pct": 95.9
+  },
+  {
+   "max_delay_per_hop_ms": 10,
+   "attacker_accuracy_pct": 70.0
+  },
+  {
+   "max_delay_per_hop_ms": 50,
+   "attacker_accuracy_pct": 30.6
+  },
+  {
+   "max_delay_per_hop_ms": 200,
+   "attacker_accuracy_pct": 11.1
+  }
+ ],
+ "size": {
+  "no_padding": [
+   263,
+   179,
+   95
+  ],
+  "with_padding": [
+   508,
+   508,
+   508
+  ]
+ }
+}

@@ -1,0 +1,43 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>How Mini-Tor works</title><style>
+:root{--bg:#faf5ff;--card:#fff;--ink:#2e1065;--mut:#667089;--acc:#5b21b6}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:20px;max-width:860px;margin:auto}
+h1{margin:0 0 4px}h2{margin:0 0 8px;font-size:19px}section{background:var(--card);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 4px #0001}
+.back{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:600}
+.sub{color:var(--mut);margin-bottom:14px}.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.box{background:#ede9fe;border:2px solid var(--acc);border-radius:10px;padding:8px 12px;font-weight:600}.arrow{font-size:22px;color:var(--acc)}
+.onion{display:inline-block;padding:10px;border-radius:12px;border:3px solid #7c3aed;background:#f5f0ff}
+.onion .o2{display:block;padding:10px;border-radius:10px;border:3px solid #db2777;background:#fff0f7}
+.onion .o3{display:block;padding:10px;border-radius:8px;border:3px solid #ea580c;background:#fff5ec}
+.onion .m{display:block;padding:6px 10px;border-radius:6px;background:#fff;border:2px solid var(--ink);text-align:center}
+ol li,dl dd{margin-bottom:8px}dt{font-weight:700;color:var(--acc)}dd{margin-left:0;color:var(--ink)}</style>
+<h1>How Mini-Tor works</h1>
+<div class=sub>The whole idea in 2 minutes, no maths needed. <a class=back href="/">Back to the demo</a></div>
+
+<section><h2>The problem</h2>
+<p>Normal encryption hides <b>what</b> you send. But anyone watching the network can still see <b>who</b> you talk to and <b>when</b>. Onion routing hides that too.</p></section>
+
+<section><h2>The onion</h2>
+<p>You put your message in a box, lock it, then put that box inside another locked box, and again. Three locks, three layers, like an onion:</p>
+<div class=onion>Lock 1 (Entry)<span class=o2>Lock 2 (Middle)<span class=o3>Lock 3 (Exit)<span class=m>Your message</span></span></span></div>
+<div class=flow><span class=box>You</span><span class=arrow>→</span><span class=box>Entry</span><span class=arrow>→</span><span class=box>Middle</span><span class=arrow>→</span><span class=box>Exit</span><span class=arrow>→</span><span class=box>Bob</span></div>
+<ol>
+<li><b>Entry</b> has the key for lock 1 only. It opens it and sees "pass this to Middle". It knows you sent it, but not who it is for.</li>
+<li><b>Middle</b> opens lock 2 and sees "pass this to Exit". It does not know you or Bob.</li>
+<li><b>Exit</b> opens lock 3 and sees "give this to Bob". It knows Bob, but not who sent it.</li>
+<li><b>Bob</b> reads the message. Bob's reply comes back the same way, and each relay adds a lock on the return trip. You remove all three.</li></ol>
+<p><b>Result:</b> no single relay knows both the sender and the receiver.</p></section>
+
+<section><h2>Words you will hear</h2><dl>
+<dt>Relay (node)</dt><dd>One of the middlemen that passes your packet along.</dd>
+<dt>X25519</dt><dd>A way for you and a relay to agree on a secret key without ever sending the key. A new one is made for every message.</dd>
+<dt>HKDF</dt><dd>Turns that shared secret into a clean 256-bit key.</dd>
+<dt>AES-256-GCM</dt><dd>The lock itself. It scrambles the data, and it also notices if anyone changed even one bit.</dd>
+<dt>Directory</dt><dd>A public list of the relays and their public keys. Removing a relay from it is how we revoke a relay.</dd>
+<dt>Padding (same-size packets)</dt><dd>Without it, the packet gets smaller after each lock is removed, so a spy can follow it by size. Padding keeps every packet the same size.</dd>
+<dt>Replay attack</dt><dd>A spy records a packet and sends it again. Relays remember what they have seen and drop copies.</dd>
+<dt>Timing attack</dt><dd>A spy matches "something entered at 10:00:01" with "something left at 10:00:02". Random delays make this much harder.</dd></dl></section>
+
+<section><h2>What it can NOT protect against</h2>
+<p>A spy who watches the entire internet at once can still match timing. And if all three relays are controlled by the same attacker, anonymity is lost. Real Tor has the same limits.</p>
+<a class=back href="/">Back to the demo</a></section></html>

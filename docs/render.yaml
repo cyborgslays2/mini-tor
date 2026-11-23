@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: mini-tor
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --threads 4 mini_tor:app
+    plan: free
