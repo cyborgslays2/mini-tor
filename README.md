@@ -2,22 +2,33 @@
 
 A working onion-routing network: a message is wrapped in 3 layers of encryption, relayed through 3 nodes
 (each peels exactly one layer) and delivered anonymously to a receiver. Includes a visual web UI, a guided
-tour, an adversary mode with real attack demos, and a benchmark.
+tour, **anonymous mailboxes so real people can message each other**, an adversary mode with real attack demos,
+and a benchmark.
 
-**Live demo:** _add your Render URL here_  |  **Report:** `docs/Mini-Tor_Report.pdf`
+**Live demo:** _add your Render URL here_  |  **Report:** `docs/Mini-Tor_Report.pdf`  |  **Slides:** `docs/Mini-Tor_Slides.pptx`
+
+**Team:** _names, roll numbers and who did what_
+
 
 ## Run locally
 ```bash
 pip install -r requirements.txt
 python mini_tor.py            # open http://localhost:5000
 python mini_tor.py --demo     # terminal chat client
-pytest -q                     # 7 tests
+pytest -q                     # 42 tests
+python e2e_check.py           # optional browser test (pip install playwright; playwright install chromium)
 ```
 
+## Using the chat
+Open the app, finish the tour, then in step 4 create a mailbox (e.g. `alice`). Anyone else picks `alice` under
+**Send to** and writes to you through the relays. Your mailbox shows the text only, never the sender. Your secret
+key stays in your browser; the server stores only its SHA-256.
+
 ## Deploy (Render, free)
-New Web Service -> connect this repo -> it reads `render.yaml`
+New Blueprint/Web Service -> connect this repo -> it reads `render.yaml`
 (`gunicorn -w 1 --threads 4 mini_tor:app`). Use **1 worker** because node state lives in memory.
-Free instances sleep: open the URL before the demo.
+Render generates `SECRET_KEY` (signs the per-visitor cookie) and `ADMIN_TOKEN` (operator-wide revocation) for you.
+Free instances sleep and restart (relay keys rotate, mailboxes clear): open the URL before the demo.
 
 ## Cryptography
 | Part | Choice |
@@ -33,13 +44,16 @@ Replies: each node stores its key under a random handle and wraps the reply; the
 
 ## Key lifecycle
 Generation: node keys at startup, client keys per message. Distribution: directory (`/api/directory`).
-Storage: private keys in node memory only. Revocation: `/api/revoke/<node>` removes a node from the directory.
+Storage: private keys in node memory only; mailbox tokens stored as SHA-256 only.
+Revocation, two levels: a visitor can drop a relay from **their own** paths (`/api/revoke/<node>`, signed cookie, nobody else
+is affected); the operator can remove one for **everyone** (`POST /api/admin/revoke/<node>` with header `X-Admin-Token`).
 
 ## Threat model
 **Assumed:** passive network observer, up to 1 of 3 honest-but-curious/compromised nodes, honest-but-curious receiver.
 **Guarantees:** no single node links sender and receiver; payload integrity; replay rejected.
 **Out of scope (stated honestly):** global passive adversary doing end-to-end timing correlation; all nodes colluding;
-exit node sees the plaintext (same as real Tor without end-to-end TLS).
+exit node sees the plaintext (same as real Tor without end-to-end TLS). **Demo assumption:** the client wrapper runs
+inside the server process so the demo fits one free service; the server operator can therefore see submitted text.
 
 ## Architecture / sequence
 ```mermaid
@@ -65,16 +79,22 @@ Nodes are logical nodes in one Flask process; each uses only its own private key
 | Attack | Result | Mitigation |
 |---|---|---|
 | Size correlation | Sizes shrink 84 B/hop: 263, 179, 95 | Fixed-size cells: 508, 508, 508 |
-| Timing correlation | Attacker 96% accurate | Random per-hop delay: 70% / 31% / 11% at 10/50/200 ms |
+| Timing correlation | Attacker 96% accurate | Random per-hop delay: 69% / 30% / 9% at 10/50/200 ms |
 | Tampering | Bit flip dropped by GCM tag | built in |
 | Replay | Delivered twice | Seen-set drops duplicates |
 | Compromised node | Middle sees only Entry and Exit | layering |
 
-Timing numbers come from a clock-based simulation, not live traffic.
+Timing numbers (96 / 69 / 30 / 9 % at 0 / 10 / 50 / 200 ms) come from a clock-based simulation, not live traffic.
 
 ## Security vs usability
 See `docs/results.json` and the report: padding raises bandwidth about 2.5x (3 hops: 561 B to 1524 B);
-a 20 ms max delay per hop raises latency from about 0.1 ms to about 25 ms for 3 hops.
+a 20 ms max delay per hop raises latency from about 0.2 ms to about 19 ms for 3 hops. Figures are regenerated with
+`python docs/gen_results.py && python docs/make_diagrams.py && python docs/build_report.py`.
+
+## Abuse protection
+Per-IP rate limits (send 40/10 s, register 5/min, attacks 20/min, benchmark 3/min), bounded replay sets / reply maps /
+mailboxes (200) / inbox size (50), input validation, constant-time token checks, CSP + nosniff + frame-deny headers.
 
 ## Limitations and future work
-Per-message paths (no long-lived circuits), single process, no cover traffic, reply cells are not padded.
+Per-message paths (no long-lived circuits), single process, no cover traffic, reply cells are not padded, wrapper runs
+server-side. Next: move the wrapper into the browser (Web Crypto), separate relay services, telescoping circuits.

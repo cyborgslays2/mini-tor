@@ -25,7 +25,9 @@ bullets(s,["Per hop: ephemeral X25519 key exchange, HKDF-SHA256, AES-256-GCM","F
 s=slide("Threat model","Be honest about limits: this is what makes viva questions easy.");
 bullets(s,["Assumed: passive observer, 1 of 3 nodes compromised, curious receiver","Guaranteed: no node links sender to receiver; integrity; replay rejected","Out of scope: global timing adversary, all nodes colluding, exit sees plaintext (same as Tor)"]);
 s=slide("Live demo","Switch to the deployed app. Send a message, show peeling, open the guided tour.");
-bullets(s,["Packet journey: each node card shows exactly what it sees","Revoke the Middle node: path switches to a spare relay","Guided tour built into the UI"]);
+bullets(s,["Packet journey: each node card shows exactly what it sees","Mailbox chat between two visitors; revoke Middle for yourself only","Guided tour built into the UI"]);
+s=slide("Chat and abuse protection","Show two browser windows: register alice in one, message her from the other. Then explain revoke is per visitor.");
+bullets(s,["Anonymous mailboxes: the exit relay delivers text to a handle, never the sender","Secret token: 128-bit, server keeps only its SHA-256","Revoke a relay for yourself only (signed cookie); operator revoke needs a secret token","Rate limits, bounded memory, CSP headers: safe on a free public host"]);
 s=slide("Attack 1: size correlation","Show Adversary mode, Size correlation button.");
 s.addChart(p.charts.BAR,[{name:"No padding",labels:["Entry","Middle","Exit"],values:d.size.no_padding},{name:"Fixed cells",labels:["Entry","Middle","Exit"],values:d.size.with_padding}],
  {x:0.5,y:1.2,w:9,h:3.9,barDir:"col",chartColors:[WARN,ACC],showLegend:true,legendColor:INK,legendPos:"b",showValue:true,dataLabelColor:INK,catAxisLabelColor:INK,valAxisLabelColor:MUT,valGridLine:{color:"2C3850",size:0.5},showTitle:true,title:"Packet size seen per hop (bytes)",titleColor:INK});
@@ -34,11 +36,11 @@ s.addChart(p.charts.BAR,[{name:"Attacker accuracy %",labels:d.timing.map(r=>r.ma
  {x:0.5,y:1.2,w:9,h:3.9,barDir:"col",chartColors:[WARN],showLegend:false,showValue:true,dataLabelColor:INK,catAxisLabelColor:INK,valAxisLabelColor:MUT,valGridLine:{color:"2C3850",size:0.5},showTitle:true,title:"Attacker accuracy vs max random delay per hop",titleColor:INK});
 s=slide("Tamper, replay, compromised node","Run each button live.");
 bullets(s,["Tamper: one flipped bit, GCM tag fails, packet dropped","Replay: delivered twice without protection, dropped with seen-set","Compromised Middle node: sees only Entry and Exit"]);
-s=slide("Security vs usability","Padding about 2.7x bandwidth at 3 hops; delay raises latency from ~0.1 ms to ~25 ms.");
+s=slide("Security vs usability","Padding about 2.7x bandwidth at 3 hops; 20 ms delay per hop raises latency from ~0.2 ms to ~19 ms.");
 const b=d.bench.filter(r=>r.max_delay_ms==0);
 s.addTable([["Hops","Padding","Median ms","Wire bytes"].map(t=>({text:t,options:{bold:true,color:"04201C",fill:{color:ACC}}}))].concat(
  b.map(r=>[r.hops,r.padding?"yes":"no",r.median_ms,r.wire_bytes].map(v=>({text:String(v),options:{color:INK,fill:{color:CARD}}})))),
  {x:0.8,y:1.3,w:8.4,fontSize:14,border:{type:"solid",color:"2C3850",pt:0.5}});
 s=slide("Limits and future work","Finish on honest limits and one question for the next group.");
-bullets(s,["Per-message paths, no long-lived circuits or cover traffic","Nodes share one process on free hosting","Next: separate node services over WebSocket, telescoping circuits, batching"]);
+bullets(s,["Wrapper runs server-side in this demo; per-message paths, no cover traffic","Nodes share one process on free hosting","Next: wrapper in the browser (Web Crypto), separate relay services, telescoping circuits"]);
 p.writeFile({fileName:"Mini-Tor_Slides.pptx"}).then(()=>console.log("ok"));

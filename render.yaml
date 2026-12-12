@@ -5,3 +5,9 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn -w 1 --threads 4 mini_tor:app
     plan: free
+    healthCheckPath: /api/directory
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_TOKEN
+        generateValue: true
